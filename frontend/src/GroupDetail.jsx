@@ -1,5 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from './supabase'
+import AddExpense from './AddExpense'
+
 
 function GroupDetail({ group, userId, onBack }) {
   const [members, setMembers] = useState([])
@@ -80,6 +82,7 @@ function GroupDetail({ group, userId, onBack }) {
         </div>
       )}
       <p>{message}</p>
+            <AddExpense groupId={group.id} members={members} userId={userId} />
     </div>
   )
 }
