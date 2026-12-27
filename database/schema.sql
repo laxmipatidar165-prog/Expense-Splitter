@@ -150,3 +150,95 @@ $$;
 
 revoke execute on function public.add_member_by_email(bigint, text) from public, anon;
 grant execute on function public.add_member_by_email(bigint, text) to authenticated; 
+
+
+create table public.expenses (
+  id bigint generated always as identity primary key,
+  group_id bigint not null references public.groups(id) on delete cascade,
+  paid_by uuid not null references auth.users(id),
+  description text not null,
+  amount_paise bigint not null check (amount_paise > 0),
+  split_type text not null check (split_type in ('equal', 'exact', 'percentage')),
+  created_by uuid not null references auth.users(id) default auth.uid(),
+  created_at timestamptz not null default now()
+);
+
+create table public.expense_splits (
+  expense_id bigint not null references public.expenses(id) on delete cascade,
+  user_id uuid not null references auth.users(id),
+  share_paise bigint not null check (share_paise >= 0),
+  primary key (expense_id, user_id)
+);
+
+alter table public.expenses enable row level security;
+alter table public.expense_splits enable row level security;
+
+grant select on public.expenses to authenticated;
+grant select on public.expense_splits to authenticated;
+
+create policy "members see expenses" on public.expenses
+  for select to authenticated
+  using (public.is_group_member(group_id));
+
+create policy "members see splits" on public.expense_splits
+  for select to authenticated
+  using (
+    exists (
+      select 1 from public.expenses e
+      where e.id = expense_id and public.is_group_member(e.group_id)
+    )
+  );
+
+create function public.add_expense(
+  gid bigint, payer uuid, descr text, total bigint, stype text, splits jsonb
+)
+returns bigint
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_id bigint;
+  sum_shares bigint;
+begin
+  if not public.is_group_member(gid) then
+    raise exception 'You are not a member of this group';
+  end if;
+
+  if not exists (
+    select 1 from public.group_members where group_id = gid and user_id = payer
+  ) then
+    raise exception 'The payer is not in this group';
+  end if;
+
+  select coalesce(sum((s->>'share_paise')::bigint), 0) into sum_shares
+  from jsonb_array_elements(splits) s;
+
+  if sum_shares <> total then
+    raise exception 'Shares must add up exactly to the total';
+  end if;
+
+  if exists (
+    select 1 from jsonb_array_elements(splits) s
+    where not exists (
+      select 1 from public.group_members gm
+      where gm.group_id = gid and gm.user_id = (s->>'user_id')::uuid
+    )
+  ) then
+    raise exception 'Everyone in the split must be a group member';
+  end if;
+
+  insert into public.expenses (group_id, paid_by, description, amount_paise, split_type)
+  values (gid, payer, trim(descr), total, stype)
+  returning id into new_id;
+
+  insert into public.expense_splits (expense_id, user_id, share_paise)
+  select new_id, (s->>'user_id')::uuid, (s->>'share_paise')::bigint
+  from jsonb_array_elements(splits) s;
+
+  return new_id;
+end;
+$$;
+
+revoke execute on function public.add_expense(bigint, uuid, text, bigint, text, jsonb) from public, anon;
+grant execute on function public.add_expense(bigint, uuid, text, bigint, text, jsonb) to authenticated;
