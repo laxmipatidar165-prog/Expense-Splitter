@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { supabase } from './supabase'
 import { toPaise, splitEqual, splitExact, splitPercentage } from './splits'
 
-function AddExpense({ groupId, members, userId }) {
+function AddExpense({ groupId, members, userId,onAdded }) {
   const [description, setDescription] = useState('')
   const [amount, setAmount] = useState('')
   const [paidBy, setPaidBy] = useState(userId)
@@ -75,6 +75,7 @@ function AddExpense({ groupId, members, userId }) {
       setValues({})
       setExcluded({})
       setMessage('Expense added!')
+      onAdded()
     }
   }
 

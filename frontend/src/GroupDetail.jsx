@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { supabase } from './supabase'
 import AddExpense from './AddExpense'
+import ExpenseList from './ExpenseList'
 
 
 function GroupDetail({ group, userId, onBack }) {
@@ -8,6 +9,7 @@ function GroupDetail({ group, userId, onBack }) {
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
   const [refresh, setRefresh] = useState(0)
+  const [expenseRefresh, setExpenseRefresh] = useState(0)
 
   useEffect(() => {
     let ignore = false
@@ -82,8 +84,14 @@ function GroupDetail({ group, userId, onBack }) {
         </div>
       )}
       <p>{message}</p>
-            <AddExpense groupId={group.id} members={members} userId={userId} />
-    </div>
+      <AddExpense
+        groupId={group.id}
+        members={members}
+        userId={userId}
+        onAdded={() => setExpenseRefresh((r) => r + 1)}
+      />
+      <ExpenseList groupId={group.id} members={members} refresh={expenseRefresh} /> 
+         </div>
   )
 }
 
