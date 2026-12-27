@@ -151,7 +151,7 @@ $$;
 revoke execute on function public.add_member_by_email(bigint, text) from public, anon;
 grant execute on function public.add_member_by_email(bigint, text) to authenticated; 
 
-
+-- --
 create table public.expenses (
   id bigint generated always as identity primary key,
   group_id bigint not null references public.groups(id) on delete cascade,
@@ -242,3 +242,39 @@ $$;
 
 revoke execute on function public.add_expense(bigint, uuid, text, bigint, text, jsonb) from public, anon;
 grant execute on function public.add_expense(bigint, uuid, text, bigint, text, jsonb) to authenticated;
+
+
+
+-- --
+create function public.delete_expense(eid bigint)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  gid bigint;
+  creator uuid;
+begin
+  select group_id, created_by into gid, creator
+  from public.expenses where id = eid;
+
+  if gid is null then
+    raise exception 'Expense not found';
+  end if;
+
+  if not (
+    creator = auth.uid()
+    or exists (
+      select 1 from public.groups where id = gid and created_by = auth.uid()
+    )
+  ) then
+    raise exception 'Only the person who added this expense or the group creator can delete it';
+  end if;
+
+  delete from public.expenses where id = eid;
+end;
+$$;
+
+revoke execute on function public.delete_expense(bigint) from public, anon;
+grant execute on function public.delete_expense(bigint) to authenticated;

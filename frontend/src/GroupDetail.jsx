@@ -90,7 +90,7 @@ function GroupDetail({ group, userId, onBack }) {
         userId={userId}
         onAdded={() => setExpenseRefresh((r) => r + 1)}
       />
-      <ExpenseList groupId={group.id} members={members} refresh={expenseRefresh} /> 
+      <ExpenseList groupId={group.id} members={members} refresh={expenseRefresh}  onChanged={() => setExpenseRefresh((r) => r + 1)}  /> 
          </div>
   )
 }

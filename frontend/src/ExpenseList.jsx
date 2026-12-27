@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from './supabase'
 import { formatRupees } from './splits'
 
-function ExpenseList({ groupId, members, refresh }) {
+function ExpenseList({ groupId, members, refresh, onChanged }) {
   const [expenses, setExpenses] = useState([])
   const [message, setMessage] = useState('')
 
@@ -30,6 +30,20 @@ function ExpenseList({ groupId, members, refresh }) {
     const m = members.find((x) => x.id === id)
     return m ? m.email : 'Unknown'
   }
+  async function handleDelete(expense) {
+    const sure = window.confirm(
+      'Delete "' + expense.description + '" (₹' + formatRupees(expense.amount_paise) + ')?'
+    )
+    if (!sure) return
+    const { error } = await supabase.rpc('delete_expense', { eid: expense.id })
+    if (error) {
+      setMessage(error.message)
+    } else {
+      setMessage('')
+      onChanged()
+    }
+  }
+
 
   return (
     <div>
@@ -42,6 +56,8 @@ function ExpenseList({ groupId, members, refresh }) {
             <br />
             paid by {nameOf(e.paid_by)} on{' '}
             {new Date(e.created_at).toLocaleDateString('en-IN')} ({e.split_type})
+            <br />
+            <button onClick={() => handleDelete(e)}>Delete</button>
           </li>
         ))}
       </ul>
