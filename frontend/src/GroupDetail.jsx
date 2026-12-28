@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from './supabase'
 import AddExpense from './AddExpense'
 import ExpenseList from './ExpenseList'
+import Balances from './Balances'
 
 
 function GroupDetail({ group, userId, onBack }) {
@@ -84,6 +85,7 @@ function GroupDetail({ group, userId, onBack }) {
         </div>
       )}
       <p>{message}</p>
+            <Balances groupId={group.id} members={members} refresh={expenseRefresh} />
       <AddExpense
         groupId={group.id}
         members={members}
