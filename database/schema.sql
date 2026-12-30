@@ -278,3 +278,69 @@ $$;
 
 revoke execute on function public.delete_expense(bigint) from public, anon;
 grant execute on function public.delete_expense(bigint) to authenticated;
+
+
+
+
+
+
+
+
+
+
+
+create table public.settlements (
+  id bigint generated always as identity primary key,
+  group_id bigint not null references public.groups(id) on delete cascade,
+  from_user uuid not null references auth.users(id),
+  to_user uuid not null references auth.users(id),
+  amount_paise bigint not null check (amount_paise > 0),
+  created_by uuid not null references auth.users(id) default auth.uid(),
+  created_at timestamptz not null default now(),
+  check (from_user <> to_user)
+);
+
+alter table public.settlements enable row level security;
+grant select on public.settlements to authenticated;
+
+create policy "members see settlements" on public.settlements
+  for select to authenticated
+  using (public.is_group_member(group_id));
+
+create function public.record_settlement(
+  gid bigint, payer_id uuid, receiver_id uuid, amount bigint
+)
+returns bigint
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  new_id bigint;
+begin
+  if not public.is_group_member(gid) then
+    raise exception 'You are not a member of this group';
+  end if;
+
+  if auth.uid() <> payer_id and auth.uid() <> receiver_id then
+    raise exception 'Only the payer or the receiver can record this payment';
+  end if;
+
+  if not exists (
+    select 1 from public.group_members where group_id = gid and user_id = payer_id
+  ) or not exists (
+    select 1 from public.group_members where group_id = gid and user_id = receiver_id
+  ) then
+    raise exception 'Both people must be group members';
+  end if;
+
+  insert into public.settlements (group_id, from_user, to_user, amount_paise)
+  values (gid, payer_id, receiver_id, amount)
+  returning id into new_id;
+
+  return new_id;
+end;
+$$;
+
+revoke execute on function public.record_settlement(bigint, uuid, uuid, bigint) from public, anon;
+grant execute on function public.record_settlement(bigint, uuid, uuid, bigint) to authenticated;

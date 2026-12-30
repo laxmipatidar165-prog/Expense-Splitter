@@ -2,40 +2,48 @@ import { useState, useEffect } from 'react'
 import { supabase } from './supabase'
 import { computeBalances } from './balanceMath'
 import { formatRupees } from './splits'
+import SettleUp from './SettleUp'
 
-function Balances({ groupId, members, refresh }) {
-  const [balances, setBalances] = useState({})
+function Balances({ groupId, members, userId, refresh }) {
+  const [net, setNet] = useState({})
   const [message, setMessage] = useState('')
+  const [localRefresh, setLocalRefresh] = useState(0)
 
   useEffect(() => {
     let ignore = false
 
     async function load() {
-      const { data, error } = await supabase
-        .from('expenses')
-        .select('paid_by, amount_paise, expense_splits(user_id, share_paise)')
-        .eq('group_id', groupId)
+      const [exp, set] = await Promise.all([
+        supabase
+          .from('expenses')
+          .select('paid_by, amount_paise, expense_splits(user_id, share_paise)')
+          .eq('group_id', groupId),
+        supabase
+          .from('settlements')
+          .select('from_user, to_user, amount_paise')
+          .eq('group_id', groupId),
+      ])
       if (ignore) return
-      if (error) {
-        setMessage(error.message)
+      if (exp.error || set.error) {
+        setMessage((exp.error || set.error).message)
         return
       }
       setMessage('')
-      setBalances(computeBalances(data, members.map((m) => m.id)))
+      setNet(computeBalances(exp.data, members.map((m) => m.id), set.data))
     }
 
     load()
     return () => {
       ignore = true
     }
-  }, [groupId, members, refresh])
+  }, [groupId, members, refresh, localRefresh])
 
   return (
     <div>
       <h3>Balances</h3>
       <ul>
         {members.map((m) => {
-          const b = balances[m.id] ?? 0
+          const b = net[m.id] ?? 0
           let text = 'settled up'
           if (b > 0) text = 'is owed ₹' + formatRupees(b)
           if (b < 0) text = 'owes ₹' + formatRupees(-b)
@@ -47,6 +55,14 @@ function Balances({ groupId, members, refresh }) {
         })}
       </ul>
       <p>{message}</p>
+
+      <SettleUp
+        net={net}
+        members={members}
+        userId={userId}
+        groupId={groupId}
+        onRecorded={() => setLocalRefresh((r) => r + 1)}
+      />
     </div>
   )
 }

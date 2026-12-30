@@ -85,7 +85,7 @@ function GroupDetail({ group, userId, onBack }) {
         </div>
       )}
       <p>{message}</p>
-            <Balances groupId={group.id} members={members} refresh={expenseRefresh} />
+            <Balances groupId={group.id} members={members} userId ={userId} refresh={expenseRefresh} />
       <AddExpense
         groupId={group.id}
         members={members}
