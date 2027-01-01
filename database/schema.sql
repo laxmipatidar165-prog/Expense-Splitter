@@ -344,3 +344,73 @@ $$;
 
 revoke execute on function public.record_settlement(bigint, uuid, uuid, bigint) from public, anon;
 grant execute on function public.record_settlement(bigint, uuid, uuid, bigint) to authenticated;
+
+
+
+
+create function public.update_expense(
+  eid bigint, payer uuid, descr text, total bigint, stype text, splits jsonb
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  gid bigint;
+  creator uuid;
+  sum_shares bigint;
+begin
+  select group_id, created_by into gid, creator
+  from public.expenses where id = eid;
+
+  if gid is null then
+    raise exception 'Expense not found';
+  end if;
+
+  if not (
+    creator = auth.uid()
+    or exists (
+      select 1 from public.groups where id = gid and created_by = auth.uid()
+    )
+  ) then
+    raise exception 'Only the person who added this expense or the group creator can edit it';
+  end if;
+
+  if not exists (
+    select 1 from public.group_members where group_id = gid and user_id = payer
+  ) then
+    raise exception 'The payer is not in this group';
+  end if;
+
+  select coalesce(sum((s->>'share_paise')::bigint), 0) into sum_shares
+  from jsonb_array_elements(splits) s;
+
+  if sum_shares <> total then
+    raise exception 'Shares must add up exactly to the total';
+  end if;
+
+  if exists (
+    select 1 from jsonb_array_elements(splits) s
+    where not exists (
+      select 1 from public.group_members gm
+      where gm.group_id = gid and gm.user_id = (s->>'user_id')::uuid
+    )
+  ) then
+    raise exception 'Everyone in the split must be a group member';
+  end if;
+
+  update public.expenses
+  set paid_by = payer, description = trim(descr), amount_paise = total, split_type = stype
+  where id = eid;
+
+  delete from public.expense_splits where expense_id = eid;
+
+  insert into public.expense_splits (expense_id, user_id, share_paise)
+  select eid, (s->>'user_id')::uuid, (s->>'share_paise')::bigint
+  from jsonb_array_elements(splits) s;
+end;
+$$;
+
+revoke execute on function public.update_expense(bigint, uuid, text, bigint, text, jsonb) from public, anon;
+grant execute on function public.update_expense(bigint, uuid, text, bigint, text, jsonb) to authenticated;

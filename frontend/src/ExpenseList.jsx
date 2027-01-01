@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from './supabase'
 import { formatRupees } from './splits'
 
-function ExpenseList({ groupId, members, refresh, onChanged }) {
+function ExpenseList({ groupId, members, refresh, onChanged, onEdit }) {
   const [expenses, setExpenses] = useState([])
   const [message, setMessage] = useState('')
 
@@ -12,7 +12,9 @@ function ExpenseList({ groupId, members, refresh, onChanged }) {
     async function load() {
       const { data, error } = await supabase
         .from('expenses')
-        .select('id, description, amount_paise, paid_by, split_type, created_at')
+        .select(
+          'id, description, amount_paise, paid_by, split_type, created_at, expense_splits(user_id, share_paise)'
+        )
         .eq('group_id', groupId)
         .order('created_at', { ascending: false })
       if (ignore) return
@@ -30,6 +32,7 @@ function ExpenseList({ groupId, members, refresh, onChanged }) {
     const m = members.find((x) => x.id === id)
     return m ? m.email : 'Unknown'
   }
+
   async function handleDelete(expense) {
     const sure = window.confirm(
       'Delete "' + expense.description + '" (₹' + formatRupees(expense.amount_paise) + ')?'
@@ -44,9 +47,8 @@ function ExpenseList({ groupId, members, refresh, onChanged }) {
     }
   }
 
-
   return (
-    <div>
+    <div className="card">
       <h3>Expenses</h3>
       {expenses.length === 0 && <p>No expenses yet.</p>}
       <ul>
@@ -54,10 +56,17 @@ function ExpenseList({ groupId, members, refresh, onChanged }) {
           <li key={e.id}>
             <strong>{e.description}</strong>: ₹{formatRupees(e.amount_paise)}
             <br />
-            paid by {nameOf(e.paid_by)} on{' '}
-            {new Date(e.created_at).toLocaleDateString('en-IN')} ({e.split_type})
+            <span className="muted">
+              paid by {nameOf(e.paid_by)} on{' '}
+              {new Date(e.created_at).toLocaleDateString('en-IN')} ({e.split_type})
+            </span>
             <br />
-            <button className = "danger" onClick={() => handleDelete(e)}>Delete</button>
+            <button className="secondary" onClick={() => onEdit(e)}>
+              Edit
+            </button>
+            <button className="danger" onClick={() => handleDelete(e)}>
+              Delete
+            </button>
           </li>
         ))}
       </ul>

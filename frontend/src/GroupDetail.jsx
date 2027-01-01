@@ -4,13 +4,13 @@ import AddExpense from './AddExpense'
 import ExpenseList from './ExpenseList'
 import Balances from './Balances'
 
-
 function GroupDetail({ group, userId, onBack }) {
   const [members, setMembers] = useState([])
   const [email, setEmail] = useState('')
   const [message, setMessage] = useState('')
   const [refresh, setRefresh] = useState(0)
   const [expenseRefresh, setExpenseRefresh] = useState(0)
+  const [editing, setEditing] = useState(null)
 
   useEffect(() => {
     let ignore = false
@@ -56,45 +56,70 @@ function GroupDetail({ group, userId, onBack }) {
     }
   }
 
+  function handleEdit(expense) {
+    setEditing(expense)
+    document.getElementById('expense-form')?.scrollIntoView({ behavior: 'smooth' })
+  }
+
   const isCreator = group.created_by === userId
 
   return (
     <div>
-      <button onClick={onBack}>← Back to groups</button>
+      <button className="secondary" onClick={onBack}>
+        ← Back to groups
+      </button>
       <h2>{group.name}</h2>
-      <div className = "card">
-      <h3>Members</h3>
-      <ul>
-        {members.map((m) => (
-          <li key={m.id}>
-            {m.email}
-            {m.id === group.created_by ? ' (creator)' : ''}
-          </li>
-        ))}
-      </ul>
 
-      {isCreator && (
-        <div>
-          <input
-            type="email"
-            placeholder="Friend's email"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          <button onClick={handleAddMember}>Add member</button>
-        </div>
-      )}
+      <div className="card">
+        <h3>Members</h3>
+        <ul>
+          {members.map((m) => (
+            <li key={m.id}>
+              {m.email}
+              {m.id === group.created_by ? ' (creator)' : ''}
+            </li>
+          ))}
+        </ul>
+
+        {isCreator && (
+          <div>
+            <input
+              type="email"
+              placeholder="Friend's email"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+            <button onClick={handleAddMember}>Add member</button>
+          </div>
+        )}
+        <p>{message}</p>
       </div>
-      <p>{message}</p>
-            <Balances groupId={group.id} members={members} userId ={userId} refresh={expenseRefresh} />
-      <AddExpense
+
+      <Balances
         groupId={group.id}
         members={members}
         userId={userId}
+        refresh={expenseRefresh}
+      />
+
+      <AddExpense
+        key={editing ? editing.id : 'new'}
+        groupId={group.id}
+        members={members}
+        userId={userId}
+        editing={editing}
+        onCancel={() => setEditing(null)}
         onAdded={() => setExpenseRefresh((r) => r + 1)}
       />
-      <ExpenseList groupId={group.id} members={members} refresh={expenseRefresh}  onChanged={() => setExpenseRefresh((r) => r + 1)}  /> 
-         </div>
+
+      <ExpenseList
+        groupId={group.id}
+        members={members}
+        refresh={expenseRefresh}
+        onChanged={() => setExpenseRefresh((r) => r + 1)}
+        onEdit={handleEdit}
+      />
+    </div>
   )
 }
 

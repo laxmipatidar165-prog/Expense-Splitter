@@ -1,14 +1,31 @@
 import { useState } from 'react'
 import { supabase } from './supabase'
-import { toPaise, splitEqual, splitExact, splitPercentage } from './splits'
+import { toPaise, formatRupees, splitEqual, splitExact, splitPercentage } from './splits'
 
-function AddExpense({ groupId, members, userId,onAdded }) {
-  const [description, setDescription] = useState('')
-  const [amount, setAmount] = useState('')
-  const [paidBy, setPaidBy] = useState(userId)
-  const [splitType, setSplitType] = useState('equal')
-  const [excluded, setExcluded] = useState({})
-  const [values, setValues] = useState({})
+function AddExpense({ groupId, members, userId, onAdded, editing, onCancel }) {
+  const [description, setDescription] = useState(editing ? editing.description : '')
+  const [amount, setAmount] = useState(editing ? formatRupees(editing.amount_paise) : '')
+  const [paidBy, setPaidBy] = useState(editing ? editing.paid_by : userId)
+  const [splitType, setSplitType] = useState(
+    editing ? (editing.split_type === 'equal' ? 'equal' : 'exact') : 'equal'
+  )
+  const [excluded, setExcluded] = useState(() => {
+    if (!editing || editing.split_type !== 'equal') return {}
+    const inSplit = editing.expense_splits.map((s) => s.user_id)
+    const result = {}
+    for (const m of members) {
+      if (!inSplit.includes(m.id)) result[m.id] = true
+    }
+    return result
+  })
+  const [values, setValues] = useState(() => {
+    if (!editing || editing.split_type === 'equal') return {}
+    const result = {}
+    for (const s of editing.expense_splits) {
+      result[s.user_id] = formatRupees(s.share_paise)
+    }
+    return result
+  })
   const [message, setMessage] = useState('')
 
   function toggle(id) {
@@ -58,30 +75,37 @@ function AddExpense({ groupId, members, userId,onAdded }) {
       return setMessage(err.message)
     }
 
-    const { error } = await supabase.rpc('add_expense', {
-      gid: groupId,
+    const args = {
       payer: paidBy,
       descr: description,
       total,
       stype: splitType,
       splits,
-    })
+    }
+    const { error } = editing
+      ? await supabase.rpc('update_expense', { eid: editing.id, ...args })
+      : await supabase.rpc('add_expense', { gid: groupId, ...args })
 
     if (error) {
       setMessage(error.message)
+      return
+    }
+
+    onAdded()
+    if (editing) {
+      onCancel()
     } else {
       setDescription('')
       setAmount('')
       setValues({})
       setExcluded({})
       setMessage('Expense added!')
-      onAdded()
     }
   }
 
   return (
-    <div>
-      <h3>Add expense</h3>
+    <div className="card" id="expense-form">
+      <h3>{editing ? 'Edit expense' : 'Add expense'}</h3>
       <input
         placeholder="What was it for?"
         value={description}
@@ -92,10 +116,9 @@ function AddExpense({ groupId, members, userId,onAdded }) {
         value={amount}
         onChange={(e) => setAmount(e.target.value)}
       />
-      <br />
 
       <label>
-        Paid by:{' '}
+        Paid by:
         <select value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
           {members.map((m) => (
             <option key={m.id} value={m.id}>
@@ -104,10 +127,9 @@ function AddExpense({ groupId, members, userId,onAdded }) {
           ))}
         </select>
       </label>
-      <br />
 
       <label>
-        Split:{' '}
+        Split:
         <select value={splitType} onChange={(e) => setSplitType(e.target.value)}>
           <option value="equal">Equally</option>
           <option value="exact">Exact amounts</option>
@@ -124,7 +146,7 @@ function AddExpense({ groupId, members, userId,onAdded }) {
                   type="checkbox"
                   checked={!excluded[m.id]}
                   onChange={() => toggle(m.id)}
-                />{' '}
+                />
                 {m.email}
               </label>
             </li>
@@ -136,7 +158,7 @@ function AddExpense({ groupId, members, userId,onAdded }) {
         <ul>
           {members.map((m) => (
             <li key={m.id}>
-              {m.email}{' '}
+              {m.email}
               <input
                 placeholder={splitType === 'exact' ? '₹ amount' : '% share'}
                 value={values[m.id] ?? ''}
@@ -147,7 +169,12 @@ function AddExpense({ groupId, members, userId,onAdded }) {
         </ul>
       )}
 
-      <button onClick={handleSubmit}>Save expense</button>
+      <button onClick={handleSubmit}>{editing ? 'Save changes' : 'Save expense'}</button>
+      {editing && (
+        <button className="secondary" onClick={onCancel}>
+          Cancel
+        </button>
+      )}
       <p>{message}</p>
     </div>
   )
