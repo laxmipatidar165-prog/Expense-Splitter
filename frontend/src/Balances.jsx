@@ -42,14 +42,21 @@ function Balances({ groupId, members, userId, refresh }) {
     <div>
       <h3>Balances</h3>
       <ul>
-        {members.map((m) => {
+               {members.map((m) => {
           const b = net[m.id] ?? 0
           let text = 'settled up'
-          if (b > 0) text = 'is owed ₹' + formatRupees(b)
-          if (b < 0) text = 'owes ₹' + formatRupees(-b)
+          let cls = 'muted'
+          if (b > 0) {
+            text = 'is owed ₹' + formatRupees(b)
+            cls = 'owed'
+          }
+          if (b < 0) {
+            text = 'owes ₹' + formatRupees(-b)
+            cls = 'owes'
+          }
           return (
             <li key={m.id}>
-              {m.email}: {text}
+              {m.email}: <span className={cls}>{text}</span>
             </li>
           )
         })}

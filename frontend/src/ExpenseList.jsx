@@ -57,7 +57,7 @@ function ExpenseList({ groupId, members, refresh, onChanged }) {
             paid by {nameOf(e.paid_by)} on{' '}
             {new Date(e.created_at).toLocaleDateString('en-IN')} ({e.split_type})
             <br />
-            <button onClick={() => handleDelete(e)}>Delete</button>
+            <button className = "danger" onClick={() => handleDelete(e)}>Delete</button>
           </li>
         ))}
       </ul>

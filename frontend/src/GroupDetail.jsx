@@ -62,7 +62,7 @@ function GroupDetail({ group, userId, onBack }) {
     <div>
       <button onClick={onBack}>← Back to groups</button>
       <h2>{group.name}</h2>
-
+      <div className = "card">
       <h3>Members</h3>
       <ul>
         {members.map((m) => (
@@ -84,6 +84,7 @@ function GroupDetail({ group, userId, onBack }) {
           <button onClick={handleAddMember}>Add member</button>
         </div>
       )}
+      </div>
       <p>{message}</p>
             <Balances groupId={group.id} members={members} userId ={userId} refresh={expenseRefresh} />
       <AddExpense

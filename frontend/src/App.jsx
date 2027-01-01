@@ -35,7 +35,7 @@ function App() {
       <div>
         <h1>Expense Splitter</h1>
         <p>Logged in as {session.user.email}</p>
-        <button onClick={handleLogout}>Log out</button>
+        <button className = "secondary" onClick={handleLogout}>Log out</button>
         <Groups userId ={session.user.id} />
       </div>
     )
